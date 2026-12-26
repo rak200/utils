@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.6](https://github.com/rak200/utils/compare/4.5.5...4.5.6) (2026-12-26)
+
+
+### Bug Fixes
+
+* give a float one text in Num, whatever serialize_precision says ([#125](https://github.com/rak200/utils/issues/125)) ([4d94038](https://github.com/rak200/utils/commit/4d94038f5d71402d22ed93262ffac1eec77803f2))
+* read the folder of File::list() as its name, not as a pattern ([#124](https://github.com/rak200/utils/issues/124)) ([a993952](https://github.com/rak200/utils/commit/a993952ab3560f9865e71907e86a19db58ab738a))
+
 ## [4.5.5](https://github.com/rak200/utils/compare/4.5.4...4.5.5) (2026-10-03)
 
 

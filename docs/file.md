@@ -112,12 +112,18 @@ File::mkdir('/tmp/cache/build', recursive: false);
 
 ## `list`
 
-Returns the entries in `$dir` matching the glob `$pattern` (default `'*'` — everything except dotfiles). Result is a 0-indexed list of absolute paths.
+Returns the entries in `$dir` matching the glob `$pattern` (default `'*'` — everything except dotfiles). Result is a 0-indexed list of paths that start with `$dir`. A folder that cannot be listed throws, and never passes for an empty one.
 
 ```php
 File::list('/var/log');                // every entry under /var/log
 File::list('/var/log', '*.log');       // only files ending in .log
 File::list('/var/log', 'app-*.log');   // glob with prefix
+```
+
+Only `$pattern` is a pattern. A sign such as `[` or `*` in `$dir` is part of the folder's name:
+
+```php
+File::list('/srv/photos [2026]', '*.jpg');   // the .jpg files of that one folder
 ```
 
 [↑ Back to top](#file)

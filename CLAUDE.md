@@ -57,7 +57,7 @@ In the two imports above and in this repository's own documents. This file resta
 - **Why `Filter` calls `preg_replace` directly** instead of `Regex::replace` — the class docblock
   in [src/Filter.php](src/Filter.php). It is the one carve-out from prefer-lib-over-native, and
   the reason is what makes "no method throws" true on invalid UTF-8.
-- **The 34 uncovered lines are an inventory, not a gap** — [ROADMAP.md](ROADMAP.md) §*Test
+- **The 33 uncovered lines are an inventory, not a gap** — [ROADMAP.md](ROADMAP.md) §*Test
   coverage*. Anything outside that inventory is a gap.
 
 ## Running one thing

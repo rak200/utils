@@ -206,6 +206,8 @@ Num::toStr(1.0);             // '1.0'   ← keeps the float marker
 (string) 1.0;                // '1'
 ```
 
+No setting of `php.ini` changes the text. `var_export()` and `json_encode()` write the same digits only while `serialize_precision` is `-1`, its default.
+
 `-0.0` keeps its sign. Ints and [`Number`](#parsenumber--parsenumberornull)s are already exact under a cast and pass straight through, a `Number` keeping its trailing zeros:
 
 ```php

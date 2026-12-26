@@ -272,6 +272,37 @@ final class NumTest extends TestCase
         $this->assertSame('1', (string) 1.0);
     }
 
+    /** var_export(), which wrote the text before, follows the setting (#123). */
+    #[DataProvider('serializePrecisionProvider')]
+    public function testTheTextOfAFloatFollowsNoSetting(string $digits): void
+    {
+        $before = (string) ini_get('serialize_precision');
+        ini_set('serialize_precision', $digits);
+
+        try {
+            $this->assertSame('0.1', Num::toStr(0.1));
+            $this->assertSame('0.30000000000000004', Num::toStr(0.1 + 0.2));
+            $this->assertSame('3.0', Num::toStr(3.0));
+            $this->assertSame('1.0E+25', Num::toStr(1e25));
+            $this->assertSame('0.1', (string) Num::parseNumber(0.1));
+            $this->assertSame('0.2', (string) Num::add(new Number('0.1'), 0.1));
+        } finally {
+            ini_set('serialize_precision', $before);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function serializePrecisionProvider(): iterable
+    {
+        yield 'the default' => ['-1'];
+
+        yield 'what the php.ini of PHP 7.0 came with' => ['17'];
+
+        yield 'fewer digits than a float needs' => ['14'];
+    }
+
     public function testToStrPassesThroughIntAndNumber(): void
     {
         $this->assertSame('5', Num::toStr(5));

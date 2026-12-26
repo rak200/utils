@@ -25,10 +25,12 @@ use function fputcsv;
 use function glob;
 use function is_dir;
 use function is_file;
+use function is_readable;
 use function mkdir;
 use function pathinfo;
 use function realpath;
 use function rename;
+use function strtr;
 use function sys_get_temp_dir;
 use function tempnam;
 use function touch;
@@ -42,6 +44,15 @@ use function unlink;
  */
 final class File
 {
+    /**
+     * How glob() is told that a sign in a folder's name is part of the name. On
+     * Windows a backslash escapes nothing, because it separates folders, and `[`
+     * is the only one of these signs that a name can hold.
+     */
+    private const array GLOB_ESCAPES = DIRECTORY_SEPARATOR === '\\'
+        ? ['[' => '[[]']
+        : ['\\' => '\\\\', '*' => '\*', '?' => '\?', '[' => '\['];
+
     private function __construct() {}
 
     /**
@@ -317,7 +328,9 @@ final class File
 
     /**
      * Returns the entries in $dir matching the glob $pattern (default '*' —
-     * everything except dotfiles), as a 0-indexed list of absolute paths.
+     * everything except dotfiles), as a 0-indexed list of paths that start with
+     * $dir. Only $pattern is a pattern: a sign such as `[` in $dir is part of the
+     * folder's name.
      *
      * @return list<string>
      *
@@ -328,8 +341,11 @@ final class File
         if (!is_dir($dir)) {
             throw new FilesystemException("Directory not found: {$dir}");
         }
-        $result = glob(Str::trimEnd($dir, '/\\') . DIRECTORY_SEPARATOR . $pattern);
-        if ($result === false) {
+        // Only on Windows does a backslash separate folders; elsewhere it can end a name.
+        $folder = Str::trimEnd($dir, DIRECTORY_SEPARATOR === '\\' ? '/\\' : '/');
+        $result = glob(strtr($folder, self::GLOB_ESCAPES) . DIRECTORY_SEPARATOR . $pattern);
+        // glob() gives an empty list, and no error, for a folder it may not read or enter. `/.` asks for both.
+        if ($result === false || ($result === [] && !is_readable("{$dir}/."))) {
             throw new FilesystemException("Cannot list directory: {$dir}");
         }
 

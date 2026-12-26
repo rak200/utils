@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Rak200\Utils\Tests;
 
+use FilesystemIterator;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Rak200\Utils\Exception\FilesystemException;
 use Rak200\Utils\File;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 
 /**
  * @internal
@@ -19,6 +24,9 @@ final class FileTest extends TestCase
 
     /** @var list<string> */
     private array $created = [];
+
+    /** @var list<string> */
+    private array $createdDirs = [];
 
     protected function setUp(): void
     {
@@ -33,6 +41,20 @@ final class FileTest extends TestCase
             }
         }
         $this->created = [];
+
+        foreach ($this->createdDirs as $dir) {
+            $entries = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST,
+            );
+
+            /** @var SplFileInfo $entry */
+            foreach ($entries as $entry) {
+                $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+            }
+            rmdir($dir);
+        }
+        $this->createdDirs = [];
     }
 
     public function testWriteAndReadRoundTrip(): void
@@ -184,10 +206,89 @@ final class FileTest extends TestCase
         }
     }
 
+    /**
+     * A sign that glob() gives a meaning to is part of the folder's name (#121). Read as a pattern, the name matched
+     * nothing, or the folder beside it.
+     */
+    #[DataProvider('folderNameProvider')]
+    public function testListReadsTheFolderAsAName(string $name, string $beside): void
+    {
+        $root = $this->makeTempDir();
+        $dir = $root . DIRECTORY_SEPARATOR . $name;
+        File::mkdir($dir . DIRECTORY_SEPARATOR . 'sub');
+        File::write($dir . DIRECTORY_SEPARATOR . 'own.txt', '');
+        File::write($dir . DIRECTORY_SEPARATOR . 'sub' . DIRECTORY_SEPARATOR . 'deep.txt', '');
+        File::mkdir($root . DIRECTORY_SEPARATOR . $beside);
+        File::write($root . DIRECTORY_SEPARATOR . $beside . DIRECTORY_SEPARATOR . 'sibling.txt', '');
+
+        $this->assertSame([$dir . DIRECTORY_SEPARATOR . 'own.txt', $dir . DIRECTORY_SEPARATOR . 'sub'], File::list($dir));
+        $this->assertSame([$dir . DIRECTORY_SEPARATOR . 'own.txt'], File::list($dir . '/', '[a-z]*.txt'));
+        $this->assertSame(
+            [$dir . DIRECTORY_SEPARATOR . 'sub' . DIRECTORY_SEPARATOR . 'deep.txt'],
+            File::list($dir, '*' . DIRECTORY_SEPARATOR . '*.txt'),
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function folderNameProvider(): iterable
+    {
+        yield 'brackets' => ['x[ab]', 'xa'];
+
+        yield 'brackets in a parent' => ['p[1]' . DIRECTORY_SEPARATOR . 'child', 'p1' . DIRECTORY_SEPARATOR . 'child'];
+
+        // Windows allows none of the others in a name.
+        if (DIRECTORY_SEPARATOR === '/') {
+            yield 'a question mark' => ['y?', 'yz'];
+
+            yield 'an asterisk' => ['s*', 'sz'];
+
+            yield 'a backslash' => ['a\b', 'ab'];
+
+            yield 'a backslash at the end' => ['t\\', 't'];
+        }
+    }
+
+    public function testListIsEmptyWhereNothingMatches(): void
+    {
+        $dir = $this->makeTempDir();
+        $this->assertSame([], File::list($dir));
+
+        File::write($dir . DIRECTORY_SEPARATOR . 'a.txt', '');
+        $this->assertSame([], File::list($dir, '*.md'));
+    }
+
     public function testListThrowsForMissingDirectory(): void
     {
         $this->expectException(FilesystemException::class);
         File::list($this->tempDir . DIRECTORY_SEPARATOR . 'no_such_' . uniqid());
+    }
+
+    /** glob() gives an empty list for such a folder, which list() passed on (#121). */
+    #[DataProvider('closedFolderProvider')]
+    public function testListThrowsForAFolderItMayNotReadOrEnter(int $mode, string $pattern): void
+    {
+        $dir = $this->makeTempDir();
+        File::write($dir . DIRECTORY_SEPARATOR . 'own.txt', '');
+        chmod($dir, $mode);
+
+        try {
+            if (is_readable($dir . DIRECTORY_SEPARATOR . '.')) {
+                $this->markTestSkipped('A mode closes no folder to root, nor on Windows.');
+            }
+            $this->expectException(FilesystemException::class);
+            $this->expectExceptionMessage("Cannot list directory: {$dir}");
+            File::list($dir, $pattern);
+        } finally {
+            chmod($dir, 0o700);
+        }
+    }
+
+    /** @return iterable<string, array{int, string}> */
+    public static function closedFolderProvider(): iterable
+    {
+        yield 'not to be read' => [0o300, '*'];
+
+        yield 'to be read and not entered' => [0o400, 'own.txt'];
     }
 
     public function testTouchCreatesFile(): void
@@ -343,6 +444,16 @@ final class FileTest extends TestCase
     {
         $this->expectException(FilesystemException::class);
         @File::writeCsv($this->tempDir . DIRECTORY_SEPARATOR . 'no_such_dir_' . uniqid() . DIRECTORY_SEPARATOR . 'o.csv', [['a', 'b']]);
+    }
+
+    /** A new folder, which tearDown() removes with everything in it. */
+    private function makeTempDir(): string
+    {
+        $dir = $this->tempDir . DIRECTORY_SEPARATOR . 'utils_dir_' . uniqid();
+        File::mkdir($dir);
+        $this->createdDirs[] = $dir;
+
+        return $dir;
     }
 
     private function makeTempPath(string $basename): string

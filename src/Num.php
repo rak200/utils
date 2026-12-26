@@ -25,6 +25,7 @@ use function is_numeric;
 use function number_format;
 use function ord;
 use function round;
+use function sprintf;
 use function sqrt;
 use function var_export;
 
@@ -288,7 +289,8 @@ final class Num
      * Returns the exact string form of $value — the one that reads back as the
      * same value, unlike the `(string)` cast, which goes through `precision`
      * (14 significant digits) and silently collapses distinct floats: `0.1+0.2`
-     * casts to `0.3`, and `1/3` to `0.33333333333333`.
+     * casts to `0.3`, and `1/3` to `0.33333333333333`. No setting of `php.ini`
+     * changes it.
      *
      * The inverse of {@see parseFloat()}: `parseFloat(toStr($f)) === $f` holds
      * for every finite float. Integral floats keep their marker (`1.0`, where
@@ -312,7 +314,11 @@ final class Num
                 );
             }
 
-            return var_export($value, true);
+            // The shortest text that reads back as the float, whatever `php.ini` says. var_export()
+            // writes the same one only while `serialize_precision` is -1, its default.
+            $text = sprintf('%.*H', -1, $value);
+
+            return Str::contains($text, '.') ? $text : "{$text}.0";
         }
 
         return (string) $value;
